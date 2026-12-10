@@ -121,10 +121,22 @@ const statusConfig: Record<
     label: "Suspended",
     title: "Your selling privileges are suspended",
     description:
-      "Contact the marketplace administrator for further assistance.",
+      "Your account remains accessible, but new selling activity is restricted. Contact the marketplace administrator for assistance.",
     className:
       "border-red-200 bg-red-50 text-red-800",
   },
+};
+
+// Format administrative action timestamps in IST.
+const formatActionDate = (value?: string | null) => {
+  if (!value) return "Not available";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Not available";
+  return date.toLocaleString("en-IN", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: true,
+    timeZone: "Asia/Kolkata",
+  });
 };
 
 // Convert backend profile into editable form data.
@@ -787,6 +799,7 @@ export default function BusinessProfilePage() {
                 permissions: {
                   canEditProfile: false,
                   canSubmitOnboarding: false,
+                  hasConfiguredCommission: previous.permissions.hasConfiguredCommission,
                   canSell: false,
                 },
               }
@@ -915,6 +928,15 @@ export default function BusinessProfilePage() {
   const currentStatus =
     statusConfig[vendor.status];
 
+  // Use backend-confirmed commission eligibility, including a valid 0% rate.
+  const commissionRate = permissions.hasConfiguredCommission === true &&
+    typeof vendor.commissionRate === "number" &&
+    Number.isFinite(vendor.commissionRate) &&
+    vendor.commissionRate >= 0 && vendor.commissionRate <= 100
+      ? vendor.commissionRate : null;
+  const awaitingCommission = vendor.status === "approved" &&
+    permissions.hasConfiguredCommission === false && !permissions.canSell;
+
   const readOnly =
     !permissions.canEditProfile;
 
@@ -931,6 +953,14 @@ export default function BusinessProfilePage() {
 
   // Calculate onboarding progress using
   // backend-confirmed information.
+  // Show restoration only for the current approved lifecycle.
+  const hasReactivationRecord =
+    vendor.status === "approved" &&
+    Boolean(vendor.reactivatedAt) &&
+    (!vendor.suspendedAt ||
+      new Date(vendor.reactivatedAt!).getTime() >=
+        new Date(vendor.suspendedAt).getTime());
+
   const progressSteps = [
     {
       title: "Vendor account created",
@@ -952,9 +982,9 @@ export default function BusinessProfilePage() {
         onboarding.isOnboardingSubmitted,
     },
     {
-      title: "Administrative approval",
+      title: "Administrative approval completed",
       completed:
-        onboarding.isApproved,
+        onboarding.hasCompletedApproval,
     },
   ];
 
@@ -1020,11 +1050,13 @@ export default function BusinessProfilePage() {
 
         <div>
           <h3 className="font-semibold">
-            {currentStatus.title}
+            {awaitingCommission ? "Awaiting commission configuration" : currentStatus.title}
           </h3>
 
           <p className="mt-2 text-sm leading-relaxed">
-            {currentStatus.description}
+            {awaitingCommission
+              ? "Your business is approved. The administrator must configure a valid commission rate before selling is enabled. Other eligibility requirements still apply."
+              : currentStatus.description}
           </p>
 
           {!onboarding.hasAcceptedInvitation && (
@@ -1049,7 +1081,78 @@ export default function BusinessProfilePage() {
               </div>
             )}
 
+          {vendor.status === "suspended" && (
+            <div className="mt-4 rounded-xl bg-white/60 p-4">
+              <p className="text-xs font-semibold">Suspension reason</p>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                {vendor.suspensionReason || "No suspension reason is available. Contact the marketplace administrator."}
+              </p>
+              <p className="mt-3 text-xs">Suspended at (IST): {formatActionDate(vendor.suspendedAt)}</p>
+            </div>
+          )}
+
+          {hasReactivationRecord && (
+            <div className="mt-4 rounded-xl border border-[#E7E5DC] bg-white/60 p-4">
+              <p className="text-sm font-semibold">
+                {permissions.canSell ? "Your selling privileges have been restored" : "Your business has been reactivated"}
+              </p>
+              <p className="mt-3 text-xs font-semibold">Reactivation reason</p>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                {vendor.reactivationReason || "No reactivation reason is available."}
+              </p>
+              <p className="mt-3 text-xs">Reactivated at (IST): {formatActionDate(vendor.reactivatedAt)}</p>
+              {!permissions.canSell && (
+                <p className="mt-2 text-xs">Selling access remains restricted until all eligibility requirements are met.</p>
+              )}
+            </div>
+          )}
+
+
         </div>
+      </section>
+
+      {/* Read-only marketplace commission */}
+      <section className="rounded-2xl border border-[#E7E5DC] bg-white p-5 shadow-sm sm:p-6">
+        <h3 className="text-lg font-semibold text-[#292D29]">Marketplace commission</h3>
+        <p className="mt-1 text-xs text-gray-500">Your rate is configured by the marketplace administrator.</p>
+        <div className="mt-4 rounded-xl bg-[#F7F4EC] p-4">
+          <p className="text-xs text-gray-500">Current commission rate</p>
+          <p className="mt-1 text-2xl font-semibold text-[#164E41]">
+            {commissionRate === null ? "Not configured" : `${commissionRate}%`}
+          </p>
+        </div>
+        {commissionRate !== null ? (
+          <>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-[#E7E5DC] p-3">
+                <p className="text-xs text-gray-500">Marketplace share</p>
+                <p className="mt-1 text-lg font-semibold text-[#164E41]">{commissionRate}%</p>
+              </div>
+              <div className="rounded-xl border border-[#E7E5DC] p-3">
+                <p className="text-xs text-gray-500">Vendor share</p>
+                <p className="mt-1 text-lg font-semibold text-[#292D29]">{Math.round((100 - commissionRate) * 100) / 100}%</p>
+              </div>
+            </div>
+            <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-[#D9E5D5]" aria-hidden="true">
+              <div className="bg-[#164E41]" style={{ width: `${commissionRate}%` }} />
+            </div>
+            <div className="mt-4 space-y-2 text-sm text-[#292D29]">
+              <p className="text-xs font-medium text-gray-500">Example ₹1,000 commissionable sale</p>
+              <p className="flex justify-between gap-3"><span>Marketplace commission</span><strong>₹{(commissionRate * 10).toFixed(2)}</strong></p>
+              <p className="flex justify-between gap-3"><span>Vendor proceeds</span><strong>₹{(1000 - commissionRate * 10).toFixed(2)}</strong></p>
+              <p className="text-xs leading-relaxed text-gray-500">Illustrative only; excludes taxes, shipping, discounts, payment fees, refunds and settlement adjustments.</p>
+            </div>
+          </>
+        ) : (
+          <p className="mt-4 text-sm text-amber-800">A valid commission rate is required before selling. Contact the marketplace administrator for configuration.</p>
+        )}
+        {(vendor.commissionUpdatedAt || vendor.commissionUpdateReason) && (
+          <div className="mt-5 border-t border-[#E7E5DC] pt-4">
+            <p className="text-sm font-medium text-[#292D29]">Latest commission update</p>
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm text-gray-600">{vendor.commissionUpdateReason || "No update reason available."}</p>
+            <p className="mt-2 text-xs text-gray-500">Updated at (IST): {formatActionDate(vendor.commissionUpdatedAt)}</p>
+          </div>
+        )}
       </section>
 
       {/* Success message */}
@@ -1525,7 +1628,11 @@ export default function BusinessProfilePage() {
             <p className="mt-3 text-xs leading-relaxed text-[#164E41]">
               {permissions.canSell
                 ? "Your business is eligible for selling. Marketplace tools will become available as their respective modules are enabled."
-                : "Product listings, inventory and order management require administrative approval before they can be accessed."}
+                : vendor.status === "suspended"
+                  ? "Selling privileges are restricted while your business is suspended."
+                  : awaitingCommission
+                    ? "Awaiting commission configuration by the marketplace administrator."
+                    : "Product listings, inventory and order management require administrative approval and current selling eligibility, including a valid commission rate."}
             </p>
 
           </section>

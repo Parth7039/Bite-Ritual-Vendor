@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { isAxiosError } from "axios";
@@ -18,13 +18,11 @@ import {
   Package,
   ShoppingBag,
   IndianRupee,
-  CheckCircle2,
-  LogOut,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import {
   loginUser,
-  logoutUser,
 } from "@/services/authService";
 
 import { useAuthStore } from "@/store/authStore";
@@ -48,12 +46,29 @@ const inputClass =
   "w-full rounded-xl border border-[#E7E5DC] bg-white py-3.5 pl-11 pr-4 text-sm text-[#292D29] outline-none transition focus:border-[#164E41] focus:ring-2 focus:ring-[#164E41]/10 disabled:opacity-60";
 
 export default function VendorLoginPage() {
+  const router = useRouter();
   const {
     user,
     isAuthenticated,
     isLoading,
     setUser,
   } = useAuthStore();
+  useEffect(() => {
+  if (
+    !isLoading &&
+    isAuthenticated &&
+    user?.role === "vendor" &&
+    user.isActive === true
+  ) {
+    router.replace("/dashboard");
+  }
+}, [
+  isLoading,
+  isAuthenticated,
+  user,
+  router,
+]);
+  
 
   // Form state.
   const [email, setEmail] = useState("");
@@ -64,9 +79,6 @@ export default function VendorLoginPage() {
 
   // Request state.
   const [submitting, setSubmitting] =
-    useState(false);
-
-  const [loggingOut, setLoggingOut] =
     useState(false);
 
   const [error, setError] = useState("");
@@ -123,6 +135,7 @@ export default function VendorLoginPage() {
       // Clear password from local state.
       setPassword("");
       setShowPassword(false);
+      router.replace("/dashboard");
 
     } catch (err: unknown) {
       if (isAxiosError(err)) {
@@ -148,29 +161,6 @@ export default function VendorLoginPage() {
     }
   };
 
-  // Temporary logout functionality.
-  const handleLogout = async () => {
-    if (loggingOut) return;
-
-    try {
-      setLoggingOut(true);
-      setError("");
-
-      await logoutUser();
-
-      setUser(null);
-      setEmail("");
-      setPassword("");
-      setShowPassword(false);
-
-    } catch {
-      setError(
-        "Unable to sign out. Please try again."
-      );
-    } finally {
-      setLoggingOut(false);
-    }
-  };
 
   // Check existing vendor session.
   if (isLoading) {
@@ -196,6 +186,26 @@ export default function VendorLoginPage() {
     isAuthenticated &&
     user?.role === "vendor" &&
     user.isActive === true;
+    if (hasVendorSession) {
+      return (
+        <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F7F4EC] p-6">
+
+          <div className="rounded-2xl bg-[#D9E5D5] p-5 text-[#164E41]">
+
+            <LoaderCircle
+              size={32}
+              className="animate-spin"
+            />
+
+          </div>
+
+          <p className="text-sm text-gray-500">
+            Opening your vendor dashboard...
+          </p>
+
+        </main>
+      );
+    }
 
   return (
     <main className="grid min-h-screen grid-cols-1 bg-[#F7F4EC] lg:grid-cols-[1fr_1fr]">
@@ -297,96 +307,6 @@ export default function VendorLoginPage() {
           </div>
 
           <div className="rounded-3xl border border-[#E7E5DC] bg-white p-6 shadow-sm sm:p-9">
-
-            {hasVendorSession ? (
-
-              /* Temporary authenticated state */
-              <div className="text-center">
-
-                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
-                  <CheckCircle2 size={40} />
-                </div>
-
-                <h2 className="mt-6 text-2xl font-semibold tracking-tight text-[#292D29]">
-                  Welcome, {user.name}.
-                </h2>
-
-                <p className="mt-3 text-sm leading-relaxed text-gray-500">
-                  You have successfully signed in
-                  to your vendor account.
-                </p>
-
-                <div className="mt-6 space-y-4 rounded-xl border border-[#E7E5DC] bg-[#F7F4EC]/50 p-5 text-left">
-
-                  <div>
-                    <p className="text-xs text-gray-500">
-                      Account email
-                    </p>
-
-                    <p className="mt-1 break-all text-sm font-medium text-[#292D29]">
-                      {user.email}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs text-gray-500">
-                      Account role
-                    </p>
-
-                    <p className="mt-1 text-sm font-medium text-[#292D29]">
-                      Vendor
-                    </p>
-                  </div>
-
-                  <div className="border-t border-[#E7E5DC] pt-3">
-
-                    <span className="inline-flex items-center gap-2 text-xs font-medium text-emerald-700">
-                      <ShieldCheck size={15} />
-                      Authenticated session
-                    </span>
-
-                  </div>
-
-                </div>
-
-                <p className="mt-5 text-xs leading-relaxed text-gray-500">
-                  Your vendor dashboard and business
-                  onboarding workspace will be available
-                  after the next development steps.
-                </p>
-
-                {error && (
-                  <div
-                    role="alert"
-                    className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-                  >
-                    {error}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-[#E7E5DC] px-5 py-3.5 text-sm font-medium text-[#292D29] transition hover:bg-[#F7F4EC] disabled:opacity-60"
-                >
-                  {loggingOut ? (
-                    <LoaderCircle
-                      size={18}
-                      className="animate-spin"
-                    />
-                  ) : (
-                    <LogOut size={18} />
-                  )}
-
-                  {loggingOut
-                    ? "Signing out..."
-                    : "Sign out"}
-                </button>
-
-              </div>
-
-            ) : (
 
               /* Vendor login form */
               <>
@@ -582,7 +502,6 @@ export default function VendorLoginPage() {
 
                 </div>
               </>
-            )}
 
           </div>
 

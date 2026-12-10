@@ -5,6 +5,7 @@ import { useEffect, useState, FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { acceptVendorInvitation } from "@/services/authService";
 import { useAuthStore } from "@/store/authStore";
+import Link from "next/link";
 
 export default function AcceptInvitationPage() {
   const setUser = useAuthStore((state) => state.setUser);
@@ -39,6 +40,16 @@ export default function AcceptInvitationPage() {
       return;
     }
 
+    if (
+      new TextEncoder().encode(password).length > 72
+    ) {
+      setError(
+        "Password must not exceed 72 UTF-8 bytes."
+      );
+
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
@@ -52,8 +63,14 @@ export default function AcceptInvitationPage() {
         password,
       });
 
-      if (response.user?.role !== "vendor") {
-        throw new Error("The returned account is not a vendor account.");
+      if (
+        !response.success ||
+        response.user?.role !== "vendor" ||
+        response.user.isActive !== true
+      ) {
+        throw new Error(
+          "The returned account cannot access the vendor portal."
+        );
       }
 
       setUser(response.user);
@@ -99,9 +116,16 @@ export default function AcceptInvitationPage() {
             is to complete your business profile and onboarding.
           </p>
 
-          <p className="mt-6 rounded-lg bg-[#F7F4EC] p-3 text-xs text-[#777D75]">
-            Your vendor session is now active. We'll provide the onboarding
-            dashboard in the next step.
+          <Link
+            href="/dashboard"
+            className="mt-6 flex w-full items-center justify-center rounded-xl bg-[#164E41] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#103D33]"
+          >
+            Open vendor dashboard
+          </Link>
+          <p className="mt-4 text-xs leading-relaxed text-[#777D75]">
+            Your vendor session is now active. Complete your
+            business information to submit your application
+            for administrative approval.
           </p>
         </div>
       </main>

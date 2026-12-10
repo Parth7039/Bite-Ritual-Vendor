@@ -38,7 +38,7 @@ const navigationItems = [
     label: "Overview",
     href: "/dashboard",
     icon: LayoutDashboard,
-    enabled: false,
+    enabled: true,
   },
   {
     label: "Business profile",
