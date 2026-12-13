@@ -83,7 +83,7 @@ const marketplaceTools = [
       "Create and manage your marketplace product listings.",
     icon: Package,
     href: "/products",
-    implemented: false,
+    implemented: true,
   },
   {
     title: "Inventory management",

@@ -50,7 +50,7 @@ const navigationItems = [
     label: "Products",
     href: "/products",
     icon: Package,
-    enabled: false,
+    enabled: true,
   },
   {
     label: "Inventory",
