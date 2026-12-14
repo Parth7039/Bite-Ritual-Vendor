@@ -817,13 +817,22 @@ function VendorProductsContent() {
             Refresh
           </button>
 
-          {/* Creation form is implemented in Step 10.9 */}
+          {canCreateProduct && !isBusy ? (
+          <Link
+            href="/products/create"
+            className={primaryButtonClass}
+          >
+            <Plus size={19} />
+
+            Add Product
+          </Link>
+        ) : (
           <button
             type="button"
             disabled
             title={
-              canCreateProduct
-                ? "Product creation form coming in Step 10.9"
+              isBusy
+                ? "Loading product permissions"
                 : "Selling eligibility is required"
             }
             className={`${primaryButtonClass} cursor-not-allowed opacity-50`}
@@ -832,6 +841,7 @@ function VendorProductsContent() {
 
             Add Product
           </button>
+        )}
         </div>
       </section>
 
@@ -1005,7 +1015,16 @@ function VendorProductsContent() {
 
                 <ArrowUpRight size={16} />
               </Link>
-            ) : null}
+            ) : (
+              <Link
+                href="/products/create"
+                className={`${primaryButtonClass} mt-6`}
+              >
+                <Plus size={18} />
+
+                Create Your First Product
+              </Link>
+            )}
           </div>
         ) : (
           /* Product results */
