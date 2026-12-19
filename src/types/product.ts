@@ -151,6 +151,7 @@ export interface VendorProductListPermissions {
 }
 
 // Individual product permissions.
+// Individual product permissions.
 export interface VendorProductPermissions {
   canSell: boolean;
 
@@ -162,6 +163,10 @@ export interface VendorProductPermissions {
   canManageImages: boolean;
   canUploadImage: boolean;
   canRemoveImage: boolean;
+
+  canSubmitForReview: boolean;
+  canPublish: boolean;
+  canUnpublish: boolean;
 }
 
 // Product lifecycle information.
@@ -209,6 +214,19 @@ export interface VendorProductsResponse {
   };
 }
 
+// Individual product readiness issue.
+export interface ProductReadinessIssue {
+  field: string;
+  message: string;
+}
+
+// Product readiness for administrative review.
+export interface ProductReadiness {
+  isReady: boolean;
+  issues: ProductReadinessIssue[];
+}
+
+// GET /vendor/products/:productId response.
 // GET /vendor/products/:productId response.
 export interface VendorProductDetailsResponse {
   success: true;
@@ -221,6 +239,10 @@ export interface VendorProductDetailsResponse {
   inventory: ProductInventoryInformation;
 
   imageInformation: ProductImageInformation;
+
+  readiness: ProductReadiness;
+
+  publication: ProductPublication;
 
   permissions: VendorProductPermissions;
 
@@ -331,3 +353,37 @@ export interface VendorProductApiError {
 
   restrictions?: ProductEligibilityRestriction[];
 }
+export type ProductPublicationRestriction = {
+  code: string;
+  message: string;
+};
+
+export type ProductPublicationChecks = {
+  hasValidOwnership: boolean;
+  isVendorEligible: boolean;
+  isApproved: boolean;
+  isNotArchived: boolean;
+  isNotRestricted: boolean;
+  isUnpublished: boolean;
+  isContentReady: boolean;
+};
+
+export type ProductPublication = {
+  canPublish: boolean;
+  canUnpublish: boolean;
+  isPublished: boolean;
+
+  checks: ProductPublicationChecks;
+
+  restrictions: ProductPublicationRestriction[];
+};
+
+export type ProductLifecyclePayload = {
+  version: number;
+};
+
+export type ProductLifecycleResponse = {
+  success: boolean;
+  message: string;
+  publication?: ProductPublication;
+};

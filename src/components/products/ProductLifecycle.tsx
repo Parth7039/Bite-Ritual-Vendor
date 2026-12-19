@@ -8,6 +8,9 @@ import {
   Archive,
   RotateCcw,
   LoaderCircle,
+  Send,
+EyeOff,
+AlertCircle,
 } from "lucide-react";
 
 import type {
@@ -24,13 +27,21 @@ interface ProductLifecycleProps {
   data: VendorProductDetailsResponse;
   busy: boolean;
 
+  onSubmitForReview: () => Promise<void>;
+  onPublish: () => Promise<void>;
+  onUnpublish: () => Promise<void>;
+
   onReturnToDraft: () => Promise<void>;
   onArchive: () => Promise<void>;
 }
-
 export default function ProductLifecycle({
   data,
   busy,
+
+  onSubmitForReview,
+  onPublish,
+  onUnpublish,
+
   onReturnToDraft,
   onArchive,
 }: ProductLifecycleProps) {
@@ -38,8 +49,9 @@ export default function ProductLifecycle({
     product,
     permissions,
     lifecycle,
+    readiness,
+    publication,
   } = data;
-
   const timeline = [
     {
       label: "Product Created",
@@ -89,6 +101,60 @@ export default function ProductLifecycle({
       icon: Globe,
     },
   ];
+
+  // Submit product for administrative review.
+const handleSubmitForReview = async () => {
+  if (
+    busy ||
+    !permissions.canSubmitForReview
+  ) {
+    return;
+  }
+
+  const confirmed = window.confirm(
+    "Submit this product for administrative review? Product editing will be restricted while approval is pending."
+  );
+
+  if (confirmed) {
+    await onSubmitForReview();
+  }
+};
+
+// Publish an approved product.
+const handlePublish = async () => {
+  if (
+    busy ||
+    !permissions.canPublish
+  ) {
+    return;
+  }
+
+  const confirmed = window.confirm(
+    "Publish this approved product?"
+  );
+
+  if (confirmed) {
+    await onPublish();
+  }
+};
+
+// Unpublish a published product.
+const handleUnpublish = async () => {
+  if (
+    busy ||
+    !permissions.canUnpublish
+  ) {
+    return;
+  }
+
+  const confirmed = window.confirm(
+    "Unpublish this product? Its administrative approval will remain unchanged."
+  );
+
+  if (confirmed) {
+    await onUnpublish();
+  }
+};
 
   const handleReturnToDraft = async () => {
     if (
@@ -264,6 +330,216 @@ export default function ProductLifecycle({
           })}
         </div>
       </div>
+
+      {/* Product submission action */}
+{lifecycle.isEditableStatus &&
+  !lifecycle.isArchived &&
+  !lifecycle.isRestricted &&
+  !lifecycle.isPublished && (
+    <div className="border-t border-[#E7E5DC] pt-5">
+
+      <h3 className="text-sm font-semibold text-[#292D29]">
+        Administrative Review
+      </h3>
+
+      <p className="mt-2 text-xs leading-relaxed text-gray-500">
+        Submit your product details and images
+        for administrative verification.
+        Approval is required before publication.
+      </p>
+
+      {/* Missing product requirements */}
+      {readiness?.isReady === false && (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
+            <AlertCircle size={17} />
+            Complete product requirements
+          </div>
+
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-xs leading-relaxed text-amber-700">
+            {readiness.issues.map((issue, index) => (
+              <li key={`${issue.field}-${index}`}>
+                {issue.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Vendor selling restriction */}
+      {!permissions.canSell && (
+        <p className="mt-3 text-xs text-amber-700">
+          Your vendor account is not currently
+          eligible to submit products.
+        </p>
+      )}
+
+      <button
+        type="button"
+        disabled={
+          busy ||
+          !permissions.canSubmitForReview
+        }
+        onClick={() =>
+          void handleSubmitForReview()
+        }
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#164E41] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#123D33] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {busy ? (
+          <LoaderCircle
+            size={17}
+            className="animate-spin"
+          />
+        ) : (
+          <Send size={17} />
+        )}
+
+        {product.approvalStatus === "rejected"
+          ? "Resubmit for Review"
+          : "Submit for Review"}
+      </button>
+
+    </div>
+)}
+
+{/* Pending administrative review */}
+{lifecycle.isPendingReview &&
+  !lifecycle.isArchived &&
+  !lifecycle.isRestricted && (
+    <div className="border-t border-[#E7E5DC] pt-5">
+
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+
+        <div className="flex items-center gap-2 text-sm font-semibold text-amber-800">
+          <Clock3 size={18} />
+
+          Awaiting Administrative Approval
+        </div>
+
+        <p className="mt-2 text-xs leading-relaxed text-amber-700">
+          Your product has been submitted successfully.
+          You will be able to publish it after
+          administrative approval.
+        </p>
+
+      </div>
+
+    </div>
+)}
+
+{/* Publish approved product */}
+{lifecycle.isApproved &&
+  !lifecycle.isPublished &&
+  !lifecycle.isArchived &&
+  !lifecycle.isRestricted && (
+    <div className="border-t border-[#E7E5DC] pt-5">
+
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-[#164E41]">
+        <Globe size={18} />
+
+        Product Publication
+      </h3>
+
+      <p className="mt-2 text-xs leading-relaxed text-gray-500">
+        Your product has received administrative
+        approval. You can publish it when all
+        publication requirements are satisfied.
+      </p>
+
+      {/* Publication restrictions */}
+      {!permissions.canPublish &&
+        (publication?.restrictions ?? []).length > 0 && (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
+              <AlertCircle size={17} />
+
+              Publication requirements
+            </div>
+
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-xs leading-relaxed text-amber-700">
+              {publication.restrictions.map(
+                (restriction, index) => (
+                  <li
+                    key={`${restriction.code}-${index}`}
+                  >
+                    {restriction.message}
+                  </li>
+                )
+              )}
+            </ul>
+
+          </div>
+        )}
+
+      <button
+        type="button"
+        disabled={
+          busy ||
+          !permissions.canPublish
+        }
+        onClick={() => void handlePublish()}
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#164E41] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#123D33] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {busy ? (
+          <LoaderCircle
+            size={17}
+            className="animate-spin"
+          />
+        ) : (
+          <Globe size={17} />
+        )}
+
+        Publish Product
+      </button>
+
+    </div>
+)}
+
+{/* Unpublish product */}
+{lifecycle.isPublished && (
+  <div className="border-t border-[#E7E5DC] pt-5">
+
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+
+      <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
+        <CheckCircle2 size={18} />
+
+        Product Published
+      </div>
+
+      <p className="mt-2 text-xs leading-relaxed text-emerald-700">
+        This product is currently marked as published.
+        You can withdraw it without losing its
+        administrative approval.
+      </p>
+
+    </div>
+
+    <button
+      type="button"
+      disabled={
+        busy ||
+        !permissions.canUnpublish
+      }
+      onClick={() => void handleUnpublish()}
+      className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {busy ? (
+        <LoaderCircle
+          size={17}
+          className="animate-spin"
+        />
+      ) : (
+        <EyeOff size={17} />
+      )}
+
+      Unpublish Product
+    </button>
+
+  </div>
+)}
 
       {/* Return to draft action */}
       {permissions.canReturnToDraft && (

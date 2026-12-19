@@ -95,6 +95,7 @@ export interface VendorPermissions {
 
   // Current selling eligibility.
   canSell: boolean;
+  
 }
 
 // GET /api/vendor/profile response.

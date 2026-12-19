@@ -38,6 +38,11 @@ import {
   updateVendorProduct,
   updateVendorProductStock,
   archiveVendorProduct,
+
+  submitVendorProduct,
+  publishVendorProduct,
+  unpublishVendorProduct,
+
   uploadVendorProductImage,
   removeVendorProductImage,
   getVendorProductErrorMessage,
@@ -60,6 +65,10 @@ interface Notification {
   type: "success" | "error" | "warning";
   message: string;
 }
+type ProductLifecycleAction =
+  | "submit"
+  | "publish"
+  | "unpublish";
 
 const sectionClass =
   "rounded-2xl border border-[#E7E5DC] bg-white p-5 shadow-sm sm:p-6";
@@ -471,6 +480,55 @@ function ProductDetailsContent({
   };
 
   // -----------------------------------------
+// Submit, publish and unpublish product.
+// -----------------------------------------
+const handleLifecycleAction = async (
+  action: ProductLifecycleAction
+) => {
+  if (
+    !data ||
+    operationLock.current ||
+    isLoading
+  ) {
+    return;
+  }
+
+  // Verify permissions returned by the backend.
+  const allowedActions = {
+    submit: data.permissions.canSubmitForReview,
+    publish: data.permissions.canPublish,
+    unpublish: data.permissions.canUnpublish,
+  };
+
+  if (allowedActions[action] !== true) {
+    return;
+  }
+
+  // Use the existing shared mutation handler.
+  await executeMutation(async () => {
+    const payload = {
+      version: data.product.__v,
+    };
+
+    const actionHandlers = {
+      submit: submitVendorProduct,
+      publish: publishVendorProduct,
+      unpublish: unpublishVendorProduct,
+    };
+
+    const result = await actionHandlers[action](
+      productId,
+      payload
+    );
+
+    return {
+      type: "success",
+      message: result.message,
+    };
+  });
+};
+
+  // -----------------------------------------
   // Archive product.
   // -----------------------------------------
   const handleArchive = async () => {
@@ -741,13 +799,14 @@ function ProductDetailsContent({
 
           <div>
             <h2 className="text-sm font-semibold text-amber-900">
-              Read-Only Product Access
+              Restricted Selling Access
             </h2>
 
             <p className="mt-2 text-xs leading-relaxed text-amber-800">
               Your current selling eligibility
-              does not permit product modifications.
-              You can still view your product information.
+              restricts product modifications and publication.
+              You can still view your product information
+              and withdraw published products when permitted.
             </p>
 
             <Link
@@ -779,6 +838,19 @@ function ProductDetailsContent({
           <ProductLifecycle
             data={data}
             busy={busy}
+
+            onSubmitForReview={() =>
+              handleLifecycleAction("submit")
+            }
+
+            onPublish={() =>
+              handleLifecycleAction("publish")
+            }
+
+            onUnpublish={() =>
+              handleLifecycleAction("unpublish")
+            }
+
             onReturnToDraft={handleReturnToDraft}
             onArchive={handleArchive}
           />

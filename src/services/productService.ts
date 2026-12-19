@@ -19,8 +19,11 @@ import type {
   ArchiveVendorProductPayload,
   ArchiveVendorProductResponse,
 
-  UploadVendorProductImageResponse,
+    UploadVendorProductImageResponse,
   RemoveVendorProductImageResponse,
+
+  ProductLifecyclePayload,
+  ProductLifecycleResponse,
 
   VendorProductApiError,
 } from "@/types/product";
@@ -143,6 +146,51 @@ export const archiveVendorProduct = async (
       {
         data: payload,
       }
+    );
+
+  return response.data;
+};
+
+// POST /api/vendor/products/:productId/submit
+// Submit a product for admin review.
+export const submitVendorProduct = async (
+  productId: string,
+  payload: ProductLifecyclePayload
+): Promise<ProductLifecycleResponse> => {
+  const response =
+    await api.post<ProductLifecycleResponse>(
+      `${getProductEndpoint(productId)}/submit`,
+      payload
+    );
+
+  return response.data;
+};
+
+// PATCH /api/vendor/products/:productId/publish
+// Publish an approved vendor product.
+export const publishVendorProduct = async (
+  productId: string,
+  payload: ProductLifecyclePayload
+): Promise<ProductLifecycleResponse> => {
+  const response =
+    await api.patch<ProductLifecycleResponse>(
+      `${getProductEndpoint(productId)}/publish`,
+      payload
+    );
+
+  return response.data;
+};
+
+// PATCH /api/vendor/products/:productId/unpublish
+// Unpublish a published vendor product.
+export const unpublishVendorProduct = async (
+  productId: string,
+  payload: ProductLifecyclePayload
+): Promise<ProductLifecycleResponse> => {
+  const response =
+    await api.patch<ProductLifecycleResponse>(
+      `${getProductEndpoint(productId)}/unpublish`,
+      payload
     );
 
   return response.data;
