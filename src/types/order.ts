@@ -152,6 +152,8 @@ export interface VendorOrderTrackingEvent {
 export interface VendorOrderDetails {
   id: string;
 
+  version: number;
+
   fulfillmentNumber: string;
   orderNumber: string;
 
@@ -192,4 +194,36 @@ export interface VendorOrderDetailsResponse {
   success: true;
   message: string;
   order: VendorOrderDetails;
+}
+
+// Supported vendor status updates.
+
+export type VendorOrderStatusUpdate =
+  | "processing"
+  | "packed";
+
+// Status update request.
+
+export interface UpdateVendorOrderStatusPayload {
+  status: VendorOrderStatusUpdate;
+
+  version: number;
+}
+
+// Status update response.
+
+export interface UpdateVendorOrderStatusResponse {
+  success: true;
+
+  message: string;
+
+  order: {
+    id: string;
+
+    status: FulfillmentStatus;
+
+    version: number;
+
+    updatedAt: string;
+  };
 }

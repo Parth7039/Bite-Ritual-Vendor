@@ -26,16 +26,20 @@ import {
   AlertCircle,
   ExternalLink,
   LoaderCircle,
+  PackageCheck,
+  CheckCircle2,
 } from "lucide-react";
 
 import {
   getVendorOrderById,
   getVendorOrderErrorMessage,
   isOrderRequestCancelled,
+  updateVendorOrderStatus,
 } from "@/services/orderService";
 
 import type {
   VendorOrderDetails,
+  VendorOrderStatusUpdate,
 } from "@/types/order";
 
 import OrderStatusBadge from "@/components/orders/OrderStatusBadge";
@@ -120,6 +124,15 @@ export default function VendorOrderDetailsPage() {
   const [refreshKey, setRefreshKey] =
     useState(0);
 
+    const [updatingStatus, setUpdatingStatus] =
+      useState(false);
+
+    const [mutationError, setMutationError] =
+      useState("");
+
+    const [mutationSuccess, setMutationSuccess] =
+      useState("");
+
   useEffect(() => {
     if (!fulfillmentId) return;
 
@@ -184,6 +197,95 @@ export default function VendorOrderDetailsPage() {
   const refreshOrder = () => {
     setRefreshKey((previous) => previous + 1);
   };
+
+  const handleStatusUpdate = async (
+  status: VendorOrderStatusUpdate
+) => {
+  if (!order || updatingStatus) {
+    return;
+  }
+
+  // Prevent unsupported transitions.
+
+  const isAllowed =
+    (
+      order.status === "placed" &&
+      status === "processing"
+    ) ||
+    (
+      order.status === "processing" &&
+      status === "packed"
+    );
+
+  if (!isAllowed) {
+    return;
+  }
+
+  const confirmationMessage =
+    status === "processing"
+      ? "Start processing this order?"
+      : "Confirm that all products in this fulfillment have been packed and are ready for shipment?";
+
+  const confirmed = window.confirm(
+    confirmationMessage
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  try {
+    setUpdatingStatus(true);
+
+    setMutationError("");
+    setMutationSuccess("");
+
+    const response =
+      await updateVendorOrderStatus(
+        order.id,
+        {
+          status,
+          version: order.version,
+        }
+      );
+
+    setMutationSuccess(
+      response.message
+    );
+
+    // Retrieve the latest order and tracking history.
+
+    refreshOrder();
+
+  } catch (error) {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401
+    ) {
+      router.replace("/login");
+      return;
+    }
+
+    setMutationError(
+      getVendorOrderErrorMessage(
+        error,
+        "Unable to update the order status."
+      )
+    );
+
+    // Refresh outdated order information.
+
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 409
+    ) {
+      refreshOrder();
+    }
+
+  } finally {
+    setUpdatingStatus(false);
+  }
+};
 
   // Loading state.
 
@@ -293,12 +395,45 @@ export default function VendorOrderDetailsPage() {
         <button
           type="button"
           onClick={refreshOrder}
+          disabled={updatingStatus}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E5DC] bg-white px-4 py-2.5 text-sm font-medium hover:bg-[#F7F4EC]"
         >
           <RefreshCw size={16} />
           Refresh
         </button>
       </div>
+
+      {/* Status update success */}
+
+{mutationSuccess && (
+  <div
+    role="status"
+    className="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"
+  >
+    <CheckCircle2
+      size={19}
+      className="shrink-0"
+    />
+
+    <p>{mutationSuccess}</p>
+  </div>
+)}
+
+{/* Status update error */}
+
+{mutationError && (
+  <div
+    role="alert"
+    className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+  >
+    <AlertCircle
+      size={19}
+      className="shrink-0"
+    />
+
+    <p>{mutationError}</p>
+  </div>
+)}
 
       {/* Cancellation information */}
 
@@ -520,6 +655,135 @@ export default function VendorOrderDetailsPage() {
         {/* Right sidebar */}
 
         <div className="space-y-6">
+
+          {/* Order management */}
+
+<section className={cardClass}>
+  <div className="flex items-center gap-2">
+    <PackageCheck
+      size={20}
+      className="text-[#164E41]"
+    />
+
+    <h2 className="font-semibold">
+      Order Management
+    </h2>
+  </div>
+
+  <div className="mt-5">
+    <p className="mb-2 text-xs text-gray-500">
+      Current Status
+    </p>
+
+    <OrderStatusBadge
+      status={order.status}
+    />
+  </div>
+
+  {/* Start processing */}
+
+  {order.status === "placed" && (
+    <>
+      <p className="mt-4 text-sm leading-6 text-gray-500">
+        Review the ordered products and
+        begin preparing this fulfillment.
+      </p>
+
+      <button
+        type="button"
+        disabled={updatingStatus}
+        onClick={() =>
+          void handleStatusUpdate(
+            "processing"
+          )
+        }
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#164E41] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#103B32] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {updatingStatus ? (
+          <LoaderCircle
+            size={17}
+            className="animate-spin"
+          />
+        ) : (
+          <Package size={17} />
+        )}
+
+        {updatingStatus
+          ? "Updating..."
+          : "Start Processing"}
+      </button>
+    </>
+  )}
+
+  {/* Mark as packed */}
+
+  {order.status === "processing" && (
+    <>
+      <p className="mt-4 text-sm leading-6 text-gray-500">
+        Once all products have been
+        prepared and packaged, mark
+        this order as packed.
+      </p>
+
+      <button
+        type="button"
+        disabled={updatingStatus}
+        onClick={() =>
+          void handleStatusUpdate(
+            "packed"
+          )
+        }
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#164E41] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#103B32] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {updatingStatus ? (
+          <LoaderCircle
+            size={17}
+            className="animate-spin"
+          />
+        ) : (
+          <PackageCheck size={17} />
+        )}
+
+        {updatingStatus
+          ? "Updating..."
+          : "Mark as Packed"}
+      </button>
+    </>
+  )}
+
+  {/* Packed and ready for shipment */}
+
+  {order.status === "packed" && (
+    <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4">
+      <div className="flex items-center gap-2 text-sm font-semibold text-green-800">
+        <CheckCircle2 size={18} />
+
+        Ready for Shipment
+      </div>
+
+      <p className="mt-2 text-xs leading-6 text-green-700">
+        All products have been packed.
+        Shipment details can be added
+        once shipment management is available.
+      </p>
+    </div>
+  )}
+
+  {/* Other order statuses */}
+
+  {!(
+    [
+      "placed",
+      "processing",
+      "packed",
+    ] as string[]
+  ).includes(order.status) && (
+    <p className="mt-4 text-sm leading-6 text-gray-500">
+      No processing actions are available
+      for the current order status.
+    </p>
+  )}
+</section>
 
           {/* Shipping address */}
 
