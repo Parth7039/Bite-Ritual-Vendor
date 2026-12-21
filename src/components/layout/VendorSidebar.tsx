@@ -62,7 +62,7 @@ const navigationItems = [
     label: "Orders",
     href: "/orders",
     icon: ShoppingBag,
-    enabled: false,
+    enabled: true,
   },
   {
     label: "Earnings",
