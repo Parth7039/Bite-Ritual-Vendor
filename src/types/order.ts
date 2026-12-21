@@ -108,3 +108,88 @@ export interface VendorOrderApiError {
     string[] | undefined
   >;
 }
+
+// Individual ordered product.
+
+export interface VendorOrderItem {
+  productId: string;
+  name: string;
+  slug: string;
+  image: string | null;
+
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+
+  commissionRate: number | null;
+}
+
+// Delivery address.
+
+export interface VendorOrderShippingAddress {
+  fullName: string;
+  phone: string;
+
+  addressLine1: string;
+  addressLine2?: string;
+
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+}
+
+// Fulfillment tracking history.
+
+export interface VendorOrderTrackingEvent {
+  status: string;
+  description: string;
+  timestamp: string;
+}
+
+// Complete vendor fulfillment details.
+
+export interface VendorOrderDetails {
+  id: string;
+
+  fulfillmentNumber: string;
+  orderNumber: string;
+
+  ownershipType: "vendor";
+
+  status: FulfillmentStatus;
+
+  items: VendorOrderItem[];
+
+  totalQuantity: number;
+  subtotal: number;
+
+  paymentMethod: string;
+
+  shippingAddress:
+    | VendorOrderShippingAddress
+    | null;
+
+  courierName: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+
+  trackingHistory: VendorOrderTrackingEvent[];
+
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+
+  cancellationReason: string | null;
+
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Individual order API response.
+
+export interface VendorOrderDetailsResponse {
+  success: true;
+  message: string;
+  order: VendorOrderDetails;
+}

@@ -18,6 +18,8 @@ import {
   Truck,
 } from "lucide-react";
 
+import Link from "next/link";
+
 import {
   getVendorOrders,
   getVendorOrderErrorMessage,
@@ -475,11 +477,12 @@ export default function VendorOrdersPage() {
                               <Package size={18} />
                             </div>
 
-                            <span className="whitespace-nowrap text-sm font-semibold text-[#292D29]">
-                              {
-                                order.fulfillmentNumber
-                              }
-                            </span>
+                            <Link
+                            href={`/orders/${encodeURIComponent(order.id)}`}
+                            className="whitespace-nowrap text-sm font-semibold text-[#164E41] hover:underline"
+                            >
+                            {order.fulfillmentNumber}
+                            </Link>
                           </div>
                         </td>
 

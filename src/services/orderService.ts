@@ -6,6 +6,7 @@ import type {
   VendorOrderFilters,
   VendorOrdersResponse,
   VendorOrderApiError,
+  VendorOrderDetailsResponse,
 } from "@/types/order";
 
 const ORDER_ENDPOINT = "/vendor/orders";
@@ -89,4 +90,24 @@ export const getVendorOrderErrorMessage = (
   }
 
   return fallback;
+};
+
+// GET /api/vendor/orders/:fulfillmentId
+// Retrieve an individual vendor fulfillment.
+
+export const getVendorOrderById = async (
+  fulfillmentId: string,
+  signal?: AbortSignal
+): Promise<VendorOrderDetailsResponse> => {
+  const response =
+    await api.get<VendorOrderDetailsResponse>(
+      `${ORDER_ENDPOINT}/${encodeURIComponent(
+        fulfillmentId
+      )}`,
+      {
+        signal,
+      }
+    );
+
+  return response.data;
 };
