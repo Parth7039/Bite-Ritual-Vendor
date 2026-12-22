@@ -200,15 +200,42 @@ export interface VendorOrderDetailsResponse {
 
 export type VendorOrderStatusUpdate =
   | "processing"
-  | "packed";
+  | "packed"
+  | "shipped"
+  | "out_for_delivery"
+  | "delivered"
+  | "delivery_failed";
 
-// Status update request.
+// Regular status updates.
 
-export interface UpdateVendorOrderStatusPayload {
-  status: VendorOrderStatusUpdate;
+export interface StandardOrderStatusPayload {
+  status: Exclude<
+    VendorOrderStatusUpdate,
+    "shipped"
+  >;
 
   version: number;
 }
+
+// Shipment confirmation request.
+
+export interface ShipmentOrderStatusPayload {
+  status: "shipped";
+
+  version: number;
+
+  courierName: string;
+
+  trackingNumber: string;
+
+  trackingUrl?: string;
+}
+
+// Combined status update payload.
+
+export type UpdateVendorOrderStatusPayload =
+  | StandardOrderStatusPayload
+  | ShipmentOrderStatusPayload;
 
 // Status update response.
 
@@ -225,5 +252,27 @@ export interface UpdateVendorOrderStatusResponse {
     version: number;
 
     updatedAt: string;
+  };
+}
+
+// Vendor cancellation request.
+
+export interface CancelVendorOrderPayload {
+  version: number;
+
+  reason: string;
+}
+
+// Vendor cancellation response.
+
+export interface CancelVendorOrderResponse {
+  success: true;
+
+  message: string;
+
+  order: {
+    id: string;
+
+    status: "cancelled";
   };
 }

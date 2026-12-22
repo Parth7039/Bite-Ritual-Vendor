@@ -9,6 +9,8 @@ import type {
   VendorOrderDetailsResponse,
   UpdateVendorOrderStatusPayload,
   UpdateVendorOrderStatusResponse,
+  CancelVendorOrderPayload,
+  CancelVendorOrderResponse,
 } from "@/types/order";
 
 const ORDER_ENDPOINT = "/vendor/orders";
@@ -125,6 +127,25 @@ export const updateVendorOrderStatus = async (
       `${ORDER_ENDPOINT}/${encodeURIComponent(
         fulfillmentId
       )}/status`,
+
+      payload
+    );
+
+  return response.data;
+};
+
+// PATCH /api/vendor/orders/:fulfillmentId/cancel
+
+export const cancelVendorOrder = async (
+  fulfillmentId: string,
+
+  payload: CancelVendorOrderPayload
+): Promise<CancelVendorOrderResponse> => {
+  const response =
+    await api.patch<CancelVendorOrderResponse>(
+      `${ORDER_ENDPOINT}/${encodeURIComponent(
+        fulfillmentId
+      )}/cancel`,
 
       payload
     );

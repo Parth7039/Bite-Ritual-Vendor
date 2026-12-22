@@ -14,6 +14,8 @@ import {
 } from "next/navigation";
 
 import axios from "axios";
+import OrderManagement from "@/components/orders/OrderManagement";
+import OrderCancellation from "@/components/orders/OrderCancellation";
 
 import {
   ArrowLeft,
@@ -35,11 +37,13 @@ import {
   getVendorOrderErrorMessage,
   isOrderRequestCancelled,
   updateVendorOrderStatus,
+  cancelVendorOrder,
 } from "@/services/orderService";
 
 import type {
   VendorOrderDetails,
-  VendorOrderStatusUpdate,
+  UpdateVendorOrderStatusPayload,
+  CancelVendorOrderPayload,
 } from "@/types/order";
 
 import OrderStatusBadge from "@/components/orders/OrderStatusBadge";
@@ -198,36 +202,39 @@ export default function VendorOrderDetailsPage() {
     setRefreshKey((previous) => previous + 1);
   };
 
-  const handleStatusUpdate = async (
-  status: VendorOrderStatusUpdate
+ const handleStatusUpdate = async (
+  payload: UpdateVendorOrderStatusPayload
 ) => {
-  if (!order || updatingStatus) {
+  if (
+    !order ||
+    updatingStatus ||
+    payload.version !== order.version
+  ) {
     return;
   }
 
-  // Prevent unsupported transitions.
+  const confirmationMessages = {
+    processing:
+      "Start processing this order?",
 
-  const isAllowed =
-    (
-      order.status === "placed" &&
-      status === "processing"
-    ) ||
-    (
-      order.status === "processing" &&
-      status === "packed"
-    );
+    packed:
+      "Confirm that all products have been packed?",
 
-  if (!isAllowed) {
-    return;
-  }
+    shipped:
+      "Confirm that the package has been handed over to the courier and the shipment details are correct?",
 
-  const confirmationMessage =
-    status === "processing"
-      ? "Start processing this order?"
-      : "Confirm that all products in this fulfillment have been packed and are ready for shipment?";
+    out_for_delivery:
+      "Confirm that the courier is attempting delivery?",
+
+    delivered:
+      "Confirm that the courier has reported successful delivery?",
+
+    delivery_failed:
+      "Confirm that the courier has reported an unsuccessful delivery attempt?",
+  };
 
   const confirmed = window.confirm(
-    confirmationMessage
+    confirmationMessages[payload.status]
   );
 
   if (!confirmed) {
@@ -238,22 +245,20 @@ export default function VendorOrderDetailsPage() {
     setUpdatingStatus(true);
 
     setMutationError("");
+
     setMutationSuccess("");
 
     const response =
       await updateVendorOrderStatus(
         order.id,
-        {
-          status,
-          version: order.version,
-        }
+        payload
       );
 
     setMutationSuccess(
       response.message
     );
 
-    // Retrieve the latest order and tracking history.
+    // Retrieve updated fulfillment details.
 
     refreshOrder();
 
@@ -263,6 +268,7 @@ export default function VendorOrderDetailsPage() {
       error.response?.status === 401
     ) {
       router.replace("/login");
+
       return;
     }
 
@@ -273,11 +279,79 @@ export default function VendorOrderDetailsPage() {
       )
     );
 
-    // Refresh outdated order information.
+    // Retrieve current state, including when
+    // a network error occurred after a mutation.
+
+    refreshOrder();
+
+  } finally {
+    setUpdatingStatus(false);
+  }
+};
+
+const handleCancelOrder = async (
+  payload: CancelVendorOrderPayload
+) => {
+  if (
+    !order ||
+    updatingStatus ||
+    payload.version !== order.version
+  ) {
+    return;
+  }
+
+  if (
+    order.status !== "placed" &&
+    order.status !== "processing"
+  ) {
+    return;
+  }
+
+  try {
+    setUpdatingStatus(true);
+
+    setMutationError("");
+
+    setMutationSuccess("");
+
+    const response =
+      await cancelVendorOrder(
+        order.id,
+        payload
+      );
+
+    setMutationSuccess(
+      response.message
+    );
+
+    refreshOrder();
+
+  } catch (error) {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401
+    ) {
+      router.replace("/login");
+
+      return;
+    }
+
+    setMutationError(
+      getVendorOrderErrorMessage(
+        error,
+        "Unable to cancel this order."
+      )
+    );
+
+    // Refresh conflicting or uncertain state.
 
     if (
       axios.isAxiosError(error) &&
-      error.response?.status === 409
+      (
+        !error.response ||
+        error.response.status === 409 ||
+        error.response.status >= 500
+      )
     ) {
       refreshOrder();
     }
@@ -658,132 +732,19 @@ export default function VendorOrderDetailsPage() {
 
           {/* Order management */}
 
-<section className={cardClass}>
-  <div className="flex items-center gap-2">
-    <PackageCheck
-      size={20}
-      className="text-[#164E41]"
-    />
+<OrderManagement
+  key={`${order.id}-${order.version}`}
+  order={order}
+  busy={updatingStatus}
+  onUpdate={handleStatusUpdate}
+/>
 
-    <h2 className="font-semibold">
-      Order Management
-    </h2>
-  </div>
-
-  <div className="mt-5">
-    <p className="mb-2 text-xs text-gray-500">
-      Current Status
-    </p>
-
-    <OrderStatusBadge
-      status={order.status}
-    />
-  </div>
-
-  {/* Start processing */}
-
-  {order.status === "placed" && (
-    <>
-      <p className="mt-4 text-sm leading-6 text-gray-500">
-        Review the ordered products and
-        begin preparing this fulfillment.
-      </p>
-
-      <button
-        type="button"
-        disabled={updatingStatus}
-        onClick={() =>
-          void handleStatusUpdate(
-            "processing"
-          )
-        }
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#164E41] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#103B32] disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {updatingStatus ? (
-          <LoaderCircle
-            size={17}
-            className="animate-spin"
-          />
-        ) : (
-          <Package size={17} />
-        )}
-
-        {updatingStatus
-          ? "Updating..."
-          : "Start Processing"}
-      </button>
-    </>
-  )}
-
-  {/* Mark as packed */}
-
-  {order.status === "processing" && (
-    <>
-      <p className="mt-4 text-sm leading-6 text-gray-500">
-        Once all products have been
-        prepared and packaged, mark
-        this order as packed.
-      </p>
-
-      <button
-        type="button"
-        disabled={updatingStatus}
-        onClick={() =>
-          void handleStatusUpdate(
-            "packed"
-          )
-        }
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#164E41] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#103B32] disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {updatingStatus ? (
-          <LoaderCircle
-            size={17}
-            className="animate-spin"
-          />
-        ) : (
-          <PackageCheck size={17} />
-        )}
-
-        {updatingStatus
-          ? "Updating..."
-          : "Mark as Packed"}
-      </button>
-    </>
-  )}
-
-  {/* Packed and ready for shipment */}
-
-  {order.status === "packed" && (
-    <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4">
-      <div className="flex items-center gap-2 text-sm font-semibold text-green-800">
-        <CheckCircle2 size={18} />
-
-        Ready for Shipment
-      </div>
-
-      <p className="mt-2 text-xs leading-6 text-green-700">
-        All products have been packed.
-        Shipment details can be added
-        once shipment management is available.
-      </p>
-    </div>
-  )}
-
-  {/* Other order statuses */}
-
-  {!(
-    [
-      "placed",
-      "processing",
-      "packed",
-    ] as string[]
-  ).includes(order.status) && (
-    <p className="mt-4 text-sm leading-6 text-gray-500">
-      No processing actions are available
-      for the current order status.
-    </p>
-  )}
-</section>
+<OrderCancellation
+  key={`cancel-${order.id}-${order.version}`}
+  order={order}
+  busy={updatingStatus}
+  onCancel={handleCancelOrder}
+/>
 
           {/* Shipping address */}
 
