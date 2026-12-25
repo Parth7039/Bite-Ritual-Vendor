@@ -106,8 +106,18 @@ export default function VendorHeader({
   const basePath =
     `/${pathname.split("/")[1] || ""}`;
 
-  const currentPage =
-    pageConfig[basePath] || defaultPage;
+  const isEarningDetails =
+  pathname.startsWith("/earnings/");
+
+const currentPage: PageInformation =
+  isEarningDetails
+    ? {
+        title: "Earnings details",
+        description:
+          "Review product earnings and commission breakdown.",
+        breadcrumb: "Earnings",
+      }
+    : pageConfig[basePath] || defaultPage;
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E7E5DC] bg-white">
@@ -155,6 +165,18 @@ export default function VendorHeader({
               <span className="truncate font-medium text-[#164E41]">
                 {currentPage.breadcrumb}
               </span>
+              {isEarningDetails && (
+                <>
+                  <ChevronRight
+                    size={13}
+                    className="shrink-0"
+                  />
+
+                  <span className="truncate text-gray-500">
+                    Details
+                  </span>
+                </>
+              )}
 
             </div>
 

@@ -68,7 +68,7 @@ const navigationItems = [
     label: "Earnings",
     href: "/earnings",
     icon: Wallet,
-    enabled: false,
+    enabled: true,
   },
   {
     label: "Settings",
