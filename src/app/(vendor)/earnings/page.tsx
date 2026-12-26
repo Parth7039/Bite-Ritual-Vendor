@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import {
   useEffect,
   useState,
@@ -22,26 +24,131 @@ import {
 import type {
   VendorEarningsResponse,
   VendorEarningStatusFilter,
+  VendorEarning,
+  VendorEarningStatus,
+  VendorEarningSettlementStatus,
+  VendorEarningsSummary,
 } from "@/types/earning";
 
 import {
   formatEarningAmount,
 } from "@/utils/earning";
 
-import EarningsSummaryCards
-  from "@/components/earnings/EarningsSummaryCards";
-
 import EarningsFilters
   from "@/components/earnings/EarningsFilters";
-
-import EarningsHistoryTable
-  from "@/components/earnings/EarningsHistoryTable";
 
 import EarningsPagination
   from "@/components/earnings/EarningsPagination";
 
 import EarningsSkeleton
   from "@/components/earnings/EarningsSkeleton";
+
+// Lifecycle status and settlement status represent separate facts.
+const lifecycleLabels: Record<VendorEarningStatus, string> = {
+  pending_collection: "Awaiting collection",
+  eligible: "Collection confirmed",
+  voided: "Voided",
+};
+
+const settlementLabels: Record<VendorEarningSettlementStatus, { label: string; color: string }> = {
+  not_eligible: { label: "Not eligible", color: "bg-gray-100 text-gray-700" },
+  available: { label: "Available", color: "bg-[#D9E5D5] text-[#164E41]" },
+  reserved: { label: "Reserved", color: "bg-amber-100 text-amber-800" },
+  paid: { label: "Paid", color: "bg-green-100 text-green-800" },
+  no_payment_due: { label: "No payment due", color: "bg-gray-100 text-gray-700" },
+  requires_review: { label: "Requires review", color: "bg-red-100 text-red-800" },
+};
+
+function SettlementAwareSummary({ summary }: { summary: VendorEarningsSummary }) {
+  const cards = [
+    { label: "Total sales", amount: summary.totalSalesPaise, caption: "Active merchandise sales" },
+    { label: "Platform commission", amount: summary.totalCommissionPaise, caption: "Commission on active earnings" },
+    { label: "Pending collection", amount: summary.pendingCollectionPaise, caption: "Awaiting payment confirmation" },
+    { label: "Available for settlement", amount: summary.availableEarningsPaise, caption: "Eligible and unreserved", featured: true },
+    { label: "Reserved for payout", amount: summary.reservedEarningsPaise, caption: "Prepared or transfer in progress" },
+    { label: "Paid earnings", amount: summary.paidEarningsPaise, caption: "Recorded verified payouts" },
+  ];
+
+  return (
+    <section aria-label="Earnings balances" className="space-y-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {cards.map((card) => (
+          <div key={card.label} className={`rounded-2xl border p-5 ${card.featured
+            ? "border-[#164E41] bg-[#164E41] text-white"
+            : "border-[#E7E5DC] bg-white text-[#292D29]"}`}>
+            <p className="text-sm font-medium">{card.label}</p>
+            <p className="mt-3 break-words text-2xl font-semibold tabular-nums">
+              {formatEarningAmount(card.amount)}
+            </p>
+            <p className={`mt-2 text-xs ${card.featured ? "text-[#D9E5D5]" : "text-gray-500"}`}>{card.caption}</p>
+          </div>
+        ))}
+      </div>
+      {summary.bySettlementStatus.requires_review.count > 0 && (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          {summary.bySettlementStatus.requires_review.count} earnings record(s) need administrative review
+          {" "}({formatEarningAmount(summary.reconciliationRequiredPaise)}).
+          These records are excluded from available earnings.
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SettlementAwareHistory({ earnings }: { earnings: VendorEarning[] }) {
+  const head = "whitespace-nowrap px-4 py-3 text-left text-xs font-semibold text-gray-500";
+  const cell = "px-4 py-4 align-top text-sm text-[#292D29]";
+  if (earnings.length === 0) {
+    return <div className="rounded-2xl border border-[#E7E5DC] bg-white p-10 text-center">
+      <Wallet size={28} className="mx-auto text-[#164E41]" />
+      <p className="mt-3 font-semibold text-[#292D29]">No earnings found</p>
+      <p className="mt-1 text-sm text-gray-500">Earnings matching your filters will appear here.</p>
+    </div>;
+  }
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-[#E7E5DC] bg-white">
+      <table className="w-full min-w-[900px]">
+        <thead className="bg-[#F7F4EC]">
+          <tr>
+            {["Fulfillment", "Gross", "Commission", "Vendor share", "Collection status", "Settlement status", "Details"].map((label) => (
+              <th className={head} key={label} scope="col">{label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#E7E5DC]">
+          {earnings.map((earning) => {
+            const config = settlementLabels[earning.settlementStatus];
+            const created = new Date(earning.createdAt);
+            return (
+              <tr key={earning.id}>
+                <td className={cell}>
+                  <p className="font-semibold">{earning.fulfillmentNumber ?? earning.fulfillmentId}</p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {Number.isFinite(created.getTime()) ? created.toLocaleDateString("en-IN", {
+                      day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata",
+                    }) : "—"}
+                  </p>
+                </td>
+                <td className={`${cell} whitespace-nowrap`}>{formatEarningAmount(earning.grossAmountPaise)}</td>
+                <td className={`${cell} whitespace-nowrap`}>{formatEarningAmount(earning.commissionAmountPaise)}</td>
+                <td className={`${cell} whitespace-nowrap font-semibold`}>{formatEarningAmount(earning.vendorAmountPaise)}</td>
+                <td className={cell}>{lifecycleLabels[earning.status]}</td>
+                <td className={cell}>
+                  <span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${config?.color ?? "bg-red-100 text-red-800"}`}>
+                    {config?.label ?? "Requires review"}
+                  </span>
+                </td>
+                <td className={cell}>
+                  <Link href={`/earnings/${earning.id}`} className="whitespace-nowrap font-medium text-[#164E41] hover:underline">View details</Link>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 interface EarningsRequestResult {
   key: string;
@@ -223,6 +330,10 @@ export default function VendorEarningsPage() {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/payouts" className="inline-flex w-fit items-center justify-center rounded-xl bg-[#164E41] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#103B32]">
+            View payouts
+          </Link>
         <button
           type="button"
           disabled={loading}
@@ -240,6 +351,7 @@ export default function VendorEarningsPage() {
 
           Refresh
         </button>
+        </div>
       </div>
 
       {/* Initial loading state */}
@@ -287,13 +399,7 @@ export default function VendorEarningsPage() {
         >
           {/* Financial summary */}
 
-          {(data ?? result.data) && (
-            <EarningsSummaryCards
-              summary={
-                (data ?? result.data)!.summary
-              }
-            />
-          )}
+          {data && <SettlementAwareSummary summary={data.summary} />}
 
           {/* Settlement information */}
 
@@ -309,11 +415,11 @@ export default function VendorEarningsPage() {
               </h3>
 
               <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                Earnings become eligible after
-                successful delivery and administrative
-                payment confirmation. Eligible
-                earnings do not indicate that a
-                payout has already been made.
+                Collection confirmation makes earnings eligible.
+                The settlement status separately shows whether they are
+                available, reserved, paid, or require review. Only the
+                available balance represents unreserved eligible earnings.
+                A prepared settlement does not mean funds have been transferred.
               </p>
             </div>
           </div>
@@ -335,7 +441,8 @@ export default function VendorEarningsPage() {
                 </p>
 
                 <p className="mt-1 text-xs text-gray-500">
-                  Pending and eligible earnings
+                  Lifetime active earnings, including amounts already paid.
+                  Not an outstanding payout balance.
                 </p>
               </div>
 
@@ -365,8 +472,8 @@ export default function VendorEarningsPage() {
             </h2>
 
             <p className="mt-1 text-xs text-gray-500">
-              Review financial records for
-              your individual fulfillments.
+              Review financial records and settlement status for each fulfillment.
+              The filter below applies to collection status, not payout status.
             </p>
           </div>
 
@@ -402,9 +509,7 @@ export default function VendorEarningsPage() {
 
           {!loading && data && (
             <>
-              <EarningsHistoryTable
-                earnings={data.earnings}
-              />
+              <SettlementAwareHistory earnings={data.earnings} />
 
               <EarningsPagination
                 pagination={data.pagination}

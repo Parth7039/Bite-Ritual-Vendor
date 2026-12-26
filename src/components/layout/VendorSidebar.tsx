@@ -71,6 +71,12 @@ const navigationItems = [
     enabled: true,
   },
   {
+    label: "Payouts",
+    href: "/payouts",
+    icon: Wallet,
+    enabled: true,
+  },
+  {
     label: "Settings",
     href: "/settings",
     icon: Settings,

@@ -65,6 +65,12 @@ const pageConfig: Record<string, PageInformation> = {
     breadcrumb: "Earnings",
   },
 
+  "/payouts": {
+    title: "Payouts",
+    description: "Track vendor settlements and payments.",
+    breadcrumb: "Payouts",
+  },
+
   "/settings": {
     title: "Settings",
     description:

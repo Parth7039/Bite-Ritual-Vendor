@@ -28,6 +28,7 @@ import {
 
 import type {
   VendorEarningDetails,
+  VendorEarningSettlementStatus,
 } from "@/types/earning";
 
 import {
@@ -35,9 +36,6 @@ import {
   formatEarningDate,
   formatCommissionRate,
 } from "@/utils/earning";
-
-import EarningStatusBadge
-  from "@/components/earnings/EarningStatusBadge";
 
 interface EarningDetailsResult {
   key: string;
@@ -56,6 +54,64 @@ const formatStatus = (
       character.toUpperCase()
     );
 };
+
+// Settlement status is supplied by the server, independently of collection.
+const settlementPresentation: Record<
+  VendorEarningSettlementStatus,
+  { label: string; tone: string; description: string; note: string }
+> = {
+  not_eligible: {
+    label: "Not eligible",
+    tone: "bg-gray-100 text-gray-700",
+    description: "These earnings are not currently available for settlement.",
+    note: "Not available for payout",
+  },
+  available: {
+    label: "Available",
+    tone: "bg-emerald-100 text-emerald-800",
+    description: "Collection has been confirmed and these earnings have not been reserved for a settlement. No payout has been completed.",
+    note: "Available for settlement",
+  },
+  reserved: {
+    label: "Reserved",
+    tone: "bg-amber-100 text-amber-800",
+    description: "These earnings have been allocated to a settlement and cannot be included in another one. Reservation does not mean the payout has been completed.",
+    note: "Reserved — not available again",
+  },
+  paid: {
+    label: "Paid",
+    tone: "bg-emerald-100 text-emerald-800",
+    description: "A completed payout has been recorded against these earnings. They cannot be included in another settlement.",
+    note: "Payout recorded",
+  },
+  no_payment_due: {
+    label: "No payment due",
+    tone: "bg-gray-100 text-gray-700",
+    description: "There is no vendor payment due for this earnings record.",
+    note: "No payment due",
+  },
+  requires_review: {
+    label: "Requires review",
+    tone: "bg-red-100 text-red-800",
+    description: "The settlement information requires administrative review. These earnings must not be treated as available or paid until the review is resolved.",
+    note: "Unavailable pending review",
+  },
+};
+
+const collectionPresentation = {
+  pending_collection: {
+    label: "Pending collection",
+    tone: "bg-amber-100 text-amber-800",
+  },
+  eligible: {
+    label: "Collection confirmed",
+    tone: "bg-emerald-100 text-emerald-800",
+  },
+  voided: {
+    label: "Voided",
+    tone: "bg-red-100 text-red-800",
+  },
+} as const;
 
 export default function VendorEarningDetailsPage() {
   const { earningId } =
@@ -84,6 +140,18 @@ export default function VendorEarningDetailsPage() {
     result?.key === requestKey
       ? result.error
       : "";
+
+  const settlement = earning
+    ? settlementPresentation[earning.settlementStatus] ??
+      settlementPresentation.requires_review
+    : null;
+
+  const collection = earning
+    ? collectionPresentation[earning.status] ?? {
+        label: "Unknown",
+        tone: "bg-gray-100 text-gray-700",
+      }
+    : null;
 
   // Retrieve individual earnings information.
 
@@ -205,7 +273,7 @@ export default function VendorEarningDetailsPage() {
 
       {/* Earnings information */}
 
-      {!loading && earning && (
+      {!loading && earning && settlement && collection && (
         <>
           {/* Page heading */}
 
@@ -220,10 +288,20 @@ export default function VendorEarningDetailsPage() {
                   "Fulfillment unavailable"}
               </p>
 
-              <EarningStatusBadge
-                status={earning.status}
-                className="mt-3"
-              />
+              <div className="mt-4 flex flex-wrap gap-4">
+                <div>
+                  <p className="mb-1 text-xs text-gray-500">Collection status</p>
+                  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${collection.tone}`}>
+                    {collection.label}
+                  </span>
+                </div>
+                <div>
+                  <p className="mb-1 text-xs text-gray-500">Settlement status</p>
+                  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${settlement.tone}`}>
+                    {settlement.label}
+                  </span>
+                </div>
+              </div>
             </div>
 
             <button
@@ -287,13 +365,43 @@ export default function VendorEarningDetailsPage() {
                 )}
               </h2>
 
-              {earning.status === "voided" && (
-                <p className="mt-2 text-xs text-white/80">
-                  Voided — not payable
-                </p>
-              )}
+              <p className="mt-2 text-xs text-white/80">
+                {settlement.note}
+              </p>
             </article>
           </div>
+
+          {/* Settlement information */}
+          <section className="rounded-2xl border border-[#E7E5DC] bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <Info size={20} className="mt-0.5 shrink-0 text-[#164E41]" />
+                <div className="min-w-0">
+                  <h2 className="font-semibold text-[#292D29]">
+                    Settlement Information
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-600">
+                    {earning.settlementStatus === "not_eligible" &&
+                    earning.status === "voided"
+                      ? "This record has been voided and is excluded from future settlements."
+                      : earning.settlementStatus === "not_eligible" &&
+                          earning.status === "pending_collection"
+                        ? "These earnings are awaiting delivery and administrative confirmation of payment collection."
+                        : settlement.description}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-gray-500">
+                    The net earnings amount is the original purchase snapshot, not necessarily an outstanding payout balance.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/payouts"
+                className="inline-flex shrink-0 items-center rounded-xl border border-[#D9E5D5] px-4 py-2.5 text-sm font-medium text-[#164E41] transition hover:bg-[#EEF4EB]"
+              >
+                View Payouts
+              </Link>
+            </div>
+          </section>
 
           {/* Product earnings breakdown */}
 
@@ -513,28 +621,7 @@ export default function VendorEarningDetailsPage() {
             </section>
           )}
 
-          {/* Settlement information */}
 
-          <section className="flex items-start gap-3 rounded-xl border border-[#D9E5D5] bg-[#EEF4EB] p-4">
-            <Info
-              size={19}
-              className="shrink-0 text-[#164E41]"
-            />
-
-            <div>
-              <h3 className="text-sm font-semibold text-[#164E41]">
-                Settlement Information
-              </h3>
-
-              <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                {earning.status === "eligible"
-                  ? "Payment collection has been confirmed. These earnings are eligible for future settlement, but do not represent a completed payout."
-                  : earning.status === "voided"
-                    ? "These earnings are excluded from future settlements."
-                    : "These earnings are awaiting delivery and administrative payment confirmation."}
-              </p>
-            </div>
-          </section>
         </>
       )}
     </div>
